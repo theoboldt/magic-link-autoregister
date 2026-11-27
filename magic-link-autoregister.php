@@ -58,11 +58,11 @@ register_activation_hook(__FILE__, 'magic_link_autoregister_db_version_install')
 function magic_link_autoregister_add_admin_menu()
 {
     add_menu_page(
-            'Magic Link Domains',      // Page Title
-            'Magic Link Domain Whitelist',             // Menu Title
+            'Magic Link Zugriffsverwaltung',      // Page Title
+            'Magic Link Zugriff',             // Menu Title
             'manage_options',          // Capability
             'mla-magic-link-autoregister',              // Menu Slug
-            'mla_render_admin_domain_page',   // Callback Function
+            'mla_render_admin_overview_page',   // Callback Function
             'dashicons-edit-page',     // Icon
             25                         // Position
     );
@@ -88,6 +88,34 @@ function magic_link_autoregister_add_admin_menu()
 add_action('admin_menu', 'magic_link_autoregister_add_admin_menu');
 require_once plugin_dir_path(__FILE__) . 'includes/class-mla-domain-table.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-mla-email-table.php';
+
+
+function mla_render_admin_overview_page(   )
+{
+    ?>
+    <div class="wrap">
+        <h1>Magic Link Zugriffsverwaltung</h1>
+        <?php
+        $form_errors = get_transient("settings_errors");
+        delete_transient("settings_errors");
+        if(!empty($form_errors)){
+            foreach($form_errors as $error){
+                echo '<div id="message" class="' . $error['type'] . ' is-dismissible"><p>' . $error['message'] . '</p></div>';
+            }
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
+        $countEmails = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
+        $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
+        $countDomains = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
+        ?>
+
+        <p>
+        <code><?php echo $countEmails; ?></code> E-Mail Adressen und <code><?php echo $countDomains; ?></code> Domains sind auf der Whitelist.</code>
+        </p>
+    <?php
+}
 
 
 function mla_render_admin_email_page(   )
