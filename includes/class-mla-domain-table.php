@@ -5,7 +5,7 @@ if (!class_exists('WP_List_Table')) {
     require_once(ABSPATH. 'wp-admin/includes/class-wp-list-table.php');
 }
 
-class Mla_List_Table extends WP_List_Table {
+class Mla_Domain_List_Table extends WP_List_Table {
     /**
      * Constructor.
      */
@@ -109,7 +109,7 @@ class Mla_List_Table extends WP_List_Table {
         $where = ' WHERE 1 = %d';
         $params = ['1'];
         if (!empty($search)) {
-            $where .= "AND domain LIKE %s";
+            $where .= " AND domain LIKE %s";
             $params[] = '%' . $wpdb->esc_like($search) . '%';
         }
 
