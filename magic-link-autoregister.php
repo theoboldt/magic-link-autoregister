@@ -39,10 +39,10 @@ function magic_link_autoregister_db_version_install()
 
     $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
     $sql = "CREATE TABLE $table_name (
-		wid mediumint(9) NOT NULL AUTO_INCREMENT,
+		eid mediumint(9) NOT NULL AUTO_INCREMENT,
 		email varchar(255) DEFAULT '' NOT NULL,
 		created_at DATETIME NOT NULL,
-		PRIMARY KEY  (wid)
+		PRIMARY KEY  (eid)
 	) $charset_collate;";
     dbDelta($sql);
 

@@ -48,20 +48,20 @@ class Mla_Email_List_Table extends WP_List_Table {
         $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
 
         // Single delete
-        if ($this->current_action() === 'delete' && !empty($_GET['wid'])) {
-            $wid = absint($_GET['wid']);
-            $wpdb->delete($table_name, ['wid' => $wid]);
+        if ($this->current_action() === 'delete' && !empty($_GET['eid'])) {
+            $eid = absint($_GET['eid']);
+            $wpdb->delete($table_name, ['eid' => $eid]);
             add_settings_error('ct_msg', 'ct_msg_option', 'E-Mail Adresse gelöscht.', 'updated');
             set_transient('settings_errors', get_settings_errors(), 30);
         }
 
         // Bulk delete
         if (($this->current_action() === 'bulk-delete') && !empty($_POST['email'])) {
-            $wids = array_map('absint', (array) $_POST['email']);
-            foreach ($wids as $wid) {
-                $wpdb->delete($table_name, ['wid' => $wid]);
+            $eids = array_map('absint', (array) $_POST['email']);
+            foreach ($eids as $eid) {
+                $wpdb->delete($table_name, ['eid' => $eid]);
             }
-            add_settings_error('ct_msg', 'ct_msg_option', count($wids).' E-Mail Adressen gelöscht.', 'updated');
+            add_settings_error('ct_msg', 'ct_msg_option', count($eids).' E-Mail Adressen gelöscht.', 'updated');
             set_transient('settings_errors', get_settings_errors(), 30);
         }
     }
@@ -139,7 +139,7 @@ class Mla_Email_List_Table extends WP_List_Table {
                 return $this->column_email($item);
             case 'actions':
                 $actions = [
-                    'delete' => sprintf('<a href="?page=mla-email&action=delete&wid=%s" onclick="return confirm(\'Soll die E-Mail Adresse wirklich von der Whiteliste entfernt werden?\')">Löschen</a>', $item['wid']),
+                    'delete' => sprintf('<a href="?page=mla-email&action=delete&eid=%s" onclick="return confirm(\'Soll die E-Mail Adresse wirklich von der Whiteliste entfernt werden?\')">Löschen</a>', $item['eid']),
                 ];
                 return sprintf('%s', implode(' | ', $actions));
             case 'cb':
@@ -166,7 +166,7 @@ class Mla_Email_List_Table extends WP_List_Table {
      */
     public function column_cb($item) {
         return sprintf(
-            '<input type="checkbox" name="email" value="%s" />', $item['wid']
+            '<input type="checkbox" name="email" value="%s" />', $item['eid']
         );
     }
 
