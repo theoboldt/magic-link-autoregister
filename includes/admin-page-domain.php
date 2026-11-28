@@ -67,7 +67,7 @@ function mla_handle_add_domain_form() {
         exit;
     }
 
-    if (preg_match('!\b((?=[a-z0-9-]{1,63}\.)[a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,63}\b!', $domain_content) !== false) {
+    if (preg_match('!\b((?=[a-z0-9-]{1,63}\.)[a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,63}\b!', $domain_content) !== 1) {
         // Redirect back with an error if the domain is empty
         add_settings_error('ct_msg', 'ct_msg_option', 'Die Eingabe hat nicht die Form einer Domain', 'notice notice-warning');
         set_transient('settings_errors', get_settings_errors(), 30);
