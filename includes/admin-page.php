@@ -16,7 +16,7 @@ function mla_render_admin_overview_page(   )
     global $wpdb;
     $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
     $countEmails = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
-    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_domain_whitelist';
     $countDomains = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
     ?>
 
