@@ -1,0 +1,29 @@
+<?php
+function mla_render_admin_overview_page(   )
+{
+    ?>
+    <div class="wrap">
+    <h1>Magic Link Zugriffsverwaltung</h1>
+    <?php
+    $form_errors = get_transient("settings_errors");
+    delete_transient("settings_errors");
+    if(!empty($form_errors)){
+        foreach($form_errors as $error){
+            echo '<div id="message" class="' . $error['type'] . ' is-dismissible"><p>' . $error['message'] . '</p></div>';
+        }
+    }
+
+    global $wpdb;
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
+    $countEmails = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
+    $countDomains = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
+    ?>
+
+    <p>
+        <code><?php echo $countEmails; ?></code> E-Mail Adressen und <code><?php echo $countDomains; ?></code> Domains sind auf der Whitelist.</code>
+    </p>
+    <?php
+}
+
+
