@@ -4,6 +4,9 @@ require_once plugin_dir_path(__FILE__) . 'class-mla-domain-table.php';
 
 function mla_render_admin_domain_page()
 {
+    if (!current_user_can('manage_options')) {
+        wp_die('Zur Durchführung sind nicht die erforderlichen Berechtigungen vorhanden.');
+    }
     ?>
     <div class="wrap">
         <h1>Domain Whitelist verwalten</h1>

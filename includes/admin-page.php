@@ -1,6 +1,9 @@
 <?php
 function mla_render_admin_overview_page(   )
 {
+    if (!current_user_can('manage_options')) {
+        wp_die('Zur Durchführung sind nicht die erforderlichen Berechtigungen vorhanden.');
+    }
     ?>
     <div class="wrap">
     <h1>Magic Link Zugriffsverwaltung</h1>
