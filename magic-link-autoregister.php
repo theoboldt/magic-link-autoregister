@@ -108,7 +108,13 @@ function mla_handle_magic_link_form($atts, $content, $tag )
 {
     $output = '';
 
-    $output .= '
+    if (isset($_POST['mla_email_request_link_nonce'])) {
+        $output = '<div class="notice notice-success is-dismissible">
+<p>Sofern die hinterlegte E-Mail Adresse zum Empfang von Links zur Anmeldung freigegeben ist, wurde eine E-Mail mit einem Link zur Anmeldung versendet.</p>
+<p>Bitte überprüfen Sie Ihren Posteingang und nutzen sie den Link zur Anmeldung.</p>
+</div>';
+    } else {
+        $output .= '
     <form
 			name="mla_email_request_link_form"
 			id="mla_email_request_link_form"
@@ -117,15 +123,18 @@ function mla_handle_magic_link_form($atts, $content, $tag )
 			autocomplete="off"
                 >';
 
-                $output .= '<label for="mla_email_request_link_email">E-Mail-Adresse: 
+        $output .= '<label for="mla_email_request_link_email">E-Mail-Adresse: 
     <input type="email" name="mla_email_request_link_email" id="mla_email_request_link_email" class="input ltr" value="" size="20" autocapitalize="off" autocomplete="email" required="required">
 </label>';
 
-    $output .= wp_nonce_field('mla_email_request_link', 'mla_email_request_link_nonce', true, false);
+        $output .= wp_nonce_field('mla_email_request_link', 'mla_email_request_link_nonce', true, false);
 
-    $output .= '<input type="submit" value="Link zur Anmeldung zusenden" class="button button-primary wp-block-button__link wp-element-button" id="mla_email_address_button_send" />';
+        $output .= '<br />';
 
-    $output .= '</form>';
+        $output .= '<input type="submit" style="margin-top: 10px;" value="Link zur Anmeldung zusenden" class="button button-primary wp-block-button__link wp-element-button" id="mla_email_address_button_send" />';
+
+        $output .= '</form>';
+    }
 
     return $output;
 }
@@ -138,8 +147,6 @@ function mla_handle_magic_link_form($atts, $content, $tag )
  */
 function handle_magic_login_form()
 {
-    global $magic_login_code_login_result;
-
     if (!isset($_POST['mla_email_request_link_nonce'])) {
         return;
     }
@@ -197,6 +204,7 @@ function handle_magic_login_form()
     }
 
     if ($acceptEmail) {
+        $token = bin2hex(random_bytes(16));
         $table_name = $wpdb->prefix . 'magic_link_autoregister_email_token';
         $wpdb->delete(
             $table_name,
@@ -213,11 +221,17 @@ function handle_magic_login_form()
                 'created_at' => current_time( 'mysql' ),
                 'valid_until' => wp_date( 'Y-m-d H:i:s', strtotime('+1 day') ),
                 'email' => $requestingEmail,
-                'token' => bin2hex(random_bytes(16)),
+                'token' => $token,
             )
         );
 
-        $redirect_to = wp_login_url();
+        wp_mail(
+            $requestingEmail,
+            'IO PoC Anmeldelink',
+            home_url().'?mla_email_hash='.$token
+        );
+
+        $redirect_to = home_url();
         if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
             wp_send_json_success(
                 [
@@ -227,9 +241,9 @@ function handle_magic_login_form()
             );
         }
 
-        wp_safe_redirect( $redirect_to );
+        //let page render
     } else {
-        $redirect_to = wp_login_url();
+        $redirect_to = home_url();
         if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
             wp_send_json_success(
                 [
@@ -239,13 +253,87 @@ function handle_magic_login_form()
             );
         }
 
-        wp_safe_redirect( $redirect_to );
+        //let page render
     }
-
 }
 add_action( 'init', 'handle_magic_login_form' );
 
 
+function handle_magic_login_link()
+{
+    if (!isset($_GET['mla_email_hash']) || mb_strlen($_GET['mla_email_hash']) !== 32) {
+        return;
+    }
+    global $wpdb;
+
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_token';
+    $tokenSet = $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT * FROM $table_name WHERE `token` = %s AND `valid_until` > %s",
+            $_GET['mla_email_hash'],
+            date('Y-m-d H:i:s')
+        ),
+        'ARRAY_A'
+    );
+
+    if (!$tokenSet) {
+        $err = new WP_Error('invalid_nonce', esc_html__('Die Anmeldung per Link konnte nicht durchgeführt werden. Möglicherweise ist die Gültigkeit des Links abgelaufen oder die verwendete E-Mail Adresse ist nicht zur Anmeldung freigegeben.'));
+
+        if (defined('DOING_AJAX') && DOING_AJAX) {
+            wp_send_json_error(['message' => $err->get_error_message()]);
+            exit;
+        }
+
+        return $err;
+    }
+
+    $wpdb->delete(
+        $table_name,
+        array(
+            'token' => $_GET['mla_email_hash'],
+        ),
+        array(
+            '%s',
+        )
+    );
+
+    $user = get_user_by('email', $tokenSet['email']);
+    if (!$user instanceof \WP_User && username_exists($tokenSet['email'])) {
+        $user = get_user_by('login', $tokenSet['email']);
+    }
+    if ($user instanceof \WP_User) {
+        $userId = $user->ID;
+    } else {
+        //auto create user
+        $userId = wp_insert_user([
+            'user_login' => wp_slash( $tokenSet['email'] ),
+            'user_email' => wp_slash( $tokenSet['email'] ),
+            'user_pass' => wp_generate_password(),
+            'show_admin_bar_front' => 'false',
+            'meta_input' => [
+                'mla_email_hash' => $_GET['mla_email_hash'],
+                'is_created_by_mla_link' => true
+            ]
+        ]);
+    }
+    if (is_numeric($userId)) {
+        wp_set_auth_cookie($userId, false);
+
+        $redirect_to = home_url('protected');
+        if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+            wp_send_json_success(
+                [
+                    'message'     => esc_html__( 'Die Anmeldung war erfolgreich. Sie werden automatisch weitergeleitet.' ),
+                    'redirect_to' => $redirect_to,
+                ]
+            );
+        } else {
+            wp_redirect($redirect_to);
+        }
+        exit;
+    }
+}
+add_action( 'init', 'handle_magic_login_link' );
 /*
 function magic_link_autoregister_db_version_install_data() {
     global $wpdb;
