@@ -21,10 +21,14 @@ function mla_render_admin_overview_page(   )
     $countEmails = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
     $table_name = $wpdb->prefix . 'magic_link_autoregister_domain_whitelist';
     $countDomains = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_token';
+    $countLinks = (int)$wpdb->get_var("SELECT COUNT(*) FROM $table_name");
     ?>
 
     <p>
-        <code><?php echo $countEmails; ?></code> E-Mail Adressen und <code><?php echo $countDomains; ?></code> Domains sind auf der Whitelist.</code>
+        <code><?php echo $countEmails; ?></code> E-Mail Adressen und
+        <code><?php echo $countDomains; ?></code> Domains sind auf der Whitelist,
+        <code><?php echo $countLinks; ?></code> Links können zur Anmeldung verwendet werden.
     </p>
     <?php
 }

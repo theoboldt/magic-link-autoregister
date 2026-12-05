@@ -12,3 +12,4 @@ delete_option( $option_name );
 global $wpdb;
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}magic_link_autoregister_domain_whitelist" );
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}magic_link_autoregister_email_whitelist" );
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}magic_link_autoregister_email_token" );

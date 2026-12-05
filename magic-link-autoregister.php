@@ -46,6 +46,17 @@ function magic_link_autoregister_db_version_install()
 	) $charset_collate;";
     dbDelta($sql);
 
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_token';
+    $sql = "CREATE TABLE $table_name (
+		tid mediumint(9) NOT NULL AUTO_INCREMENT,
+		email varchar(255) DEFAULT '' NOT NULL,
+		token varchar(255) DEFAULT '' NOT NULL,
+		created_at DATETIME NOT NULL,
+		valid_until DATETIME NOT NULL,
+		PRIMARY KEY  (tid)
+	) $charset_collate;";
+    dbDelta($sql);
+
     add_option('magic_link_autoregister_db_version', $magic_link_autoregister_db_version);
 }
 
@@ -91,6 +102,148 @@ require_once plugin_dir_path(__FILE__) . 'includes/admin-page-email.php';
 require_once plugin_dir_path(__FILE__) . 'includes/admin-page-domain.php';
 
 
+
+add_shortcode( 'mla_magic_link_form', 'mla_handle_magic_link_form' );
+function mla_handle_magic_link_form($atts, $content, $tag )
+{
+    $output = '';
+
+    $output .= '
+    <form
+			name="mla_email_request_link_form"
+			id="mla_email_request_link_form"
+			class="mla_email_request_link_form"
+			method="post"
+			autocomplete="off"
+                >';
+
+                $output .= '<label for="mla_email_request_link_email">E-Mail-Adresse: 
+    <input type="email" name="mla_email_request_link_email" id="mla_email_request_link_email" class="input ltr" value="" size="20" autocapitalize="off" autocomplete="email" required="required">
+</label>';
+
+    $output .= wp_nonce_field('mla_email_request_link', 'mla_email_request_link_nonce', true, false);
+
+    $output .= '<input type="submit" value="Link zur Anmeldung zusenden" class="button button-primary wp-block-button__link wp-element-button" id="mla_email_address_button_send" />';
+
+    $output .= '</form>';
+
+    return $output;
+}
+
+/**
+ * Handle code login
+ *
+ * @return void|string|WP_Error
+ * @since 2.4
+ */
+function handle_magic_login_form()
+{
+    global $magic_login_code_login_result;
+
+    if (!isset($_POST['mla_email_request_link_nonce'])) {
+        return;
+    }
+
+    if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mla_email_request_link_nonce'])), 'mla_email_request_link')) {
+        $err = new WP_Error('invalid_nonce', esc_html__('Bitte laden Sie die Seite neu und versuchen Sie die Anmeldung erneut.'));
+
+        if (defined('DOING_AJAX') && DOING_AJAX) {
+            wp_send_json_error(['message' => $err->get_error_message()]);
+        }
+
+        return $err;
+    }
+
+    $requestingEmail = $_POST['mla_email_request_link_email'];
+    if (!filter_var($requestingEmail, FILTER_VALIDATE_EMAIL)) {
+        $err = new WP_Error('invalid_email', esc_html__('Bitte geben Sie eine gültige E-Mail-Adresse ein.'));
+
+        if (defined('DOING_AJAX') && DOING_AJAX) {
+            wp_send_json_error(['message' => $err->get_error_message()]);
+        }
+
+        return $err;
+    }
+
+    $acceptEmail = false;
+
+    global $wpdb;
+
+    $table_name = $wpdb->prefix . 'magic_link_autoregister_email_whitelist';
+    $countEmails = (int)$wpdb->get_var(
+        $wpdb->prepare(
+            "SELECT COUNT(*) FROM $table_name WHERE `email` = %s",
+            $requestingEmail
+            )
+    );
+
+    if ($countEmails) {
+        $acceptEmail = true;
+    } else {
+        $emailDomain = explode('@', $requestingEmail);
+        $emailDomain = isset($emailDomain) ? $emailDomain[1] : null;
+
+        $table_name = $wpdb->prefix . 'magic_link_autoregister_domain_whitelist';
+        $countDomains = (int)$wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM $table_name WHERE `domain` = %s",
+                $emailDomain
+            )
+        );
+
+        if ($countDomains) {
+            $acceptEmail = true;
+        }
+    }
+
+    if ($acceptEmail) {
+        $table_name = $wpdb->prefix . 'magic_link_autoregister_email_token';
+        $wpdb->delete(
+            $table_name,
+            array(
+                'email' => $requestingEmail,
+            ),
+            array(
+                '%s',
+            )
+        );
+        $wpdb->insert(
+            $table_name,
+            array(
+                'created_at' => current_time( 'mysql' ),
+                'valid_until' => wp_date( 'Y-m-d H:i:s', strtotime('+1 day') ),
+                'email' => $requestingEmail,
+                'token' => bin2hex(random_bytes(16)),
+            )
+        );
+
+        $redirect_to = wp_login_url();
+        if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+            wp_send_json_success(
+                [
+                    'message'     => esc_html__( 'Ihnen wurde per E-Mail ein Link zur Anmeldung zugeschickt. Bitte klicken Sie auf den Link, um sich anzumelden.' ),
+                    'redirect_to' => $redirect_to,
+                ]
+            );
+        }
+
+        wp_safe_redirect( $redirect_to );
+    } else {
+        $redirect_to = wp_login_url();
+        if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+            wp_send_json_success(
+                [
+                    'message'     => esc_html__( 'Wenn sie zur Anmeldung berechtigt sind, wurde ihnen per E-Mail ein Link zur Anmeldung zugeschickt. Bitte klicken Sie auf den Link, um sich anzumelden.' ),
+                    'redirect_to' => $redirect_to,
+                ]
+            );
+        }
+
+        wp_safe_redirect( $redirect_to );
+    }
+
+}
+add_action( 'init', 'handle_magic_login_form' );
 
 
 /*
